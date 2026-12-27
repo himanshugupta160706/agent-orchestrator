@@ -1,0 +1,49 @@
+package com.zaalima.orchestrator.core;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import org.junit.jupiter.api.Test;
+
+class CoreTest {
+    @Test void runsTenThousandTasksConcurrently() throws Exception {
+        try (var engine = new OrchestrationEngine(20_000)) {
+            var elapsed = engine.simulate(10_000, Duration.ofSeconds(2));
+            System.out.println("10k tasks: " + elapsed.toMillis() + " ms, " + engine.stats());
+            assertEquals(10_000, engine.stats().completed());
+            assertTrue(elapsed.toSeconds() < 10);
+        }
+    }
+
+    @Test void respectsInFlightLimit() throws Exception {
+        try (var engine = new OrchestrationEngine(5)) {
+            engine.simulate(50, Duration.ofMillis(20));
+            assertTrue(engine.stats().peak() <= 5);
+        }
+    }
+
+    @Test void countsFailures() {
+        try (var engine = new OrchestrationEngine(1)) {
+            var future = engine.submit(() -> { throw new IllegalStateException("boom"); });
+            assertThrows(ExecutionException.class, future::get);
+            assertEquals(1, engine.stats().failed());
+        }
+    }
+
+    @Test void reRegistrationKeepsId() {
+        var registry = new AgentRegistry();
+        var first = registry.register("a", "http://one", List.of());
+        var second = registry.register("a", "http://two", List.of());
+        assertEquals(first.id(), second.id());
+        assertEquals(1, registry.all().size());
+    }
+
+    @Test void rejectsWrongToken() {
+        var verifier = new TokenVerifier("secret");
+        assertTrue(verifier.matches("secret"));
+        assertFalse(verifier.matches("nope"));
+        assertFalse(verifier.matches(null));
+    }
+}

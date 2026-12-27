@@ -1,0 +1,17 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+  threads:
+    virtual:
+      enabled: true
+server:
+  port: ${PORT:8080}
+  tomcat:
+    max-connections: 20000   # default 8192 is below the 10k target
+    accept-count: 1000
+orchestrator:
+  grpc-port: ${GRPC_PORT:9090}
+  max-in-flight: 20000
+  agent-token: ${AGENT_TOKEN}
