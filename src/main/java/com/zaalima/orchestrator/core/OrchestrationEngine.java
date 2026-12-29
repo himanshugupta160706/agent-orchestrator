@@ -39,7 +39,7 @@ public final class OrchestrationEngine implements AutoCloseable {
                 T result = task.call();
                 completed.increment();
                 return result;
-            } catch (Exception e) {
+            } catch (Exception | Error e) {
                 failed.increment();
                 throw e;
             } finally {

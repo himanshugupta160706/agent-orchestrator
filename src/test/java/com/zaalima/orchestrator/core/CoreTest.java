@@ -37,6 +37,14 @@ class CoreTest {
         }
     }
 
+    @Test void countsErrorsAsFailedTasks() {
+        try (var engine = new OrchestrationEngine(1)) {
+            var future = engine.submit(() -> { throw new AssertionError("fatal task error"); });
+            assertThrows(ExecutionException.class, future::get);
+            assertEquals(1, engine.stats().failed());
+        }
+    }
+
     @Test void reRegistrationKeepsId() {
         var registry = new AgentRegistry();
         var first = registry.register("a", "http://one", List.of());
