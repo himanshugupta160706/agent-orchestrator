@@ -17,6 +17,11 @@ class CoreTest {
         }
     }
 
+    @Test void rejectsInvalidInFlightLimits() {
+        assertThrows(IllegalArgumentException.class, () -> new OrchestrationEngine(0));
+        assertThrows(IllegalArgumentException.class, () -> new OrchestrationEngine(-1));
+    }
+
     @Test void respectsInFlightLimit() throws Exception {
         try (var engine = new OrchestrationEngine(5)) {
             engine.simulate(50, Duration.ofMillis(20));

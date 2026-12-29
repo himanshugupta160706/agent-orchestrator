@@ -17,7 +17,12 @@ public final class OrchestrationEngine implements AutoCloseable {
     private final LongAdder completed = new LongAdder();
     private final LongAdder failed = new LongAdder();
 
-    public OrchestrationEngine(int maxInFlight) { this.permits = new Semaphore(maxInFlight); }
+    public OrchestrationEngine(int maxInFlight) {
+        if (maxInFlight < 1) {
+            throw new IllegalArgumentException("maxInFlight must be at least 1");
+        }
+        this.permits = new Semaphore(maxInFlight);
+    }
 
     public <T> Future<T> submit(Callable<T> task) {
         waiting.incrementAndGet();
