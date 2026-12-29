@@ -1,5 +1,7 @@
 # Agent Orchestrator
+
 Needs JDK 21 and Maven.
+
 ## Run
     export AGENT_TOKEN=change-me
     mvn verify
@@ -43,3 +45,10 @@ Two-node check: start a second copy with `PORT=8081 GRPC_PORT=9091 mvn spring-bo
 
 10k connections (Linux or WSL): run `ulimit -n 20000` in both terminals, restart the app, then
 `java load/LoadTest.java 10000`. A `serverPeak` near 10000 and `failed=0` is your evidence.
+
+## Weeks 3 and 4
+- Balanced task: `POST /api/tasks?millis=1000` (runs on the least-loaded node).
+- Breaker demo: call `GET /api/external` repeatedly. With nothing on port 9999 you get 502, then 503.
+- Compose: set `AGENT_TOKEN`, then `docker compose up --build`.
+- Dashboard: `java dashboard/Dashboard.java`
+- Benchmark: see `docs/benchmark-report.md`.
