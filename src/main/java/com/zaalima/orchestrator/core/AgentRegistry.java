@@ -59,5 +59,7 @@ public final class AgentRegistry {
         return agent;
     }
 
-    public List<Agent> all() { return List.copyOf(byName.values()); }
+    public List<Agent> all() {
+        return byName.values().stream().sorted(Comparator.comparing(Agent::name)).toList();
+    }
 }

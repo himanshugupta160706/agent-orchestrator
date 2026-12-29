@@ -93,6 +93,15 @@ class CoreTest {
         assertEquals(1, registry.all().size());
     }
 
+    @Test void registryReturnsAgentsInStableNameOrder() {
+        var registry = new AgentRegistry();
+        registry.register("zeta", "http://localhost:7001", List.of());
+        registry.register("alpha", "http://localhost:7002", List.of());
+        registry.register("middle", "http://localhost:7003", List.of());
+        assertEquals(List.of("alpha", "middle", "zeta"),
+                registry.all().stream().map(AgentRegistry.Agent::name).toList());
+    }
+
     @Test void registryCopiesAndNormalizesCapabilities() {
         var registry = new AgentRegistry();
         var capabilities = new java.util.ArrayList<>(List.of(" stats ", "metrics", "stats"));
