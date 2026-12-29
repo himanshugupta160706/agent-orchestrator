@@ -51,6 +51,12 @@ public final class OrchestrationEngine implements AutoCloseable {
 
     /** Runs fake I/O-bound agent tasks and returns the wall-clock time taken. */
     public Duration simulate(int tasks, Duration io) throws InterruptedException, ExecutionException {
+        if (tasks < 1 || tasks > 100_000) {
+            throw new IllegalArgumentException("tasks must be between 1 and 100000");
+        }
+        if (io == null || io.isNegative()) {
+            throw new IllegalArgumentException("io duration must be zero or greater");
+        }
         long start = System.nanoTime();
         var futures = new ArrayList<Future<?>>(tasks);
         for (int i = 0; i < tasks; i++) {

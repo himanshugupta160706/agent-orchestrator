@@ -29,6 +29,15 @@ class CoreTest {
         }
     }
 
+    @Test void rejectsInvalidSimulationArguments() {
+        try (var engine = new OrchestrationEngine(2)) {
+            assertThrows(IllegalArgumentException.class, () -> engine.simulate(0, Duration.ZERO));
+            assertThrows(IllegalArgumentException.class, () -> engine.simulate(100_001, Duration.ZERO));
+            assertThrows(IllegalArgumentException.class, () -> engine.simulate(1, Duration.ofMillis(-1)));
+            assertThrows(IllegalArgumentException.class, () -> engine.simulate(1, null));
+        }
+    }
+
     @Test void countsFailures() {
         try (var engine = new OrchestrationEngine(1)) {
             var future = engine.submit(() -> { throw new IllegalStateException("boom"); });
