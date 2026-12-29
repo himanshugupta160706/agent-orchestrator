@@ -59,11 +59,19 @@ public final class OrchestrationEngine implements AutoCloseable {
         }
         long start = System.nanoTime();
         var futures = new ArrayList<Future<?>>(tasks);
-        for (int i = 0; i < tasks; i++) {
-            futures.add(submit(() -> { Thread.sleep(io); return null; }));
+        boolean completedAll = false;
+        try {
+            for (int i = 0; i < tasks; i++) {
+                futures.add(submit(() -> { Thread.sleep(io); return null; }));
+            }
+            for (var future : futures) future.get();
+            completedAll = true;
+            return Duration.ofNanos(System.nanoTime() - start);
+        } finally {
+            if (!completedAll) {
+                futures.forEach(future -> future.cancel(true));
+            }
         }
-        for (var future : futures) future.get();
-        return Duration.ofNanos(System.nanoTime() - start);
     }
 
     public Stats stats() { return new Stats(active.get(), waiting.get(), peak.get(), completed.sum(), failed.sum()); }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class CoreTest {
@@ -35,6 +36,36 @@ class CoreTest {
             assertThrows(IllegalArgumentException.class, () -> engine.simulate(100_001, Duration.ZERO));
             assertThrows(IllegalArgumentException.class, () -> engine.simulate(1, Duration.ofMillis(-1)));
             assertThrows(IllegalArgumentException.class, () -> engine.simulate(1, null));
+        }
+    }
+
+    @Test void interruptionCancelsOutstandingSimulationTasks() throws Exception {
+        try (var engine = new OrchestrationEngine(2)) {
+            var outcome = new AtomicReference<Throwable>();
+            Thread simulation = new Thread(() -> {
+                try {
+                    engine.simulate(100, Duration.ofSeconds(10));
+                } catch (Throwable failure) {
+                    outcome.set(failure);
+                }
+            });
+            simulation.start();
+            long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+            while (engine.stats().active() == 0 && System.nanoTime() < deadline) {
+                Thread.onSpinWait();
+            }
+            assertTrue(engine.stats().active() > 0, "simulation did not start tasks");
+            simulation.interrupt();
+            simulation.join(2_000);
+            assertFalse(simulation.isAlive(), "simulation thread did not stop");
+            assertInstanceOf(InterruptedException.class, outcome.get());
+            long cleanupDeadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+            while ((engine.stats().active() != 0 || engine.stats().waiting() != 0)
+                    && System.nanoTime() < cleanupDeadline) {
+                Thread.onSpinWait();
+            }
+            assertEquals(0, engine.stats().active());
+            assertEquals(0, engine.stats().waiting());
         }
     }
 
