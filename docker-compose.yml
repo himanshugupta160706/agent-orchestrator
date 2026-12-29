@@ -1,0 +1,14 @@
+x-node: &node
+  build: .
+  depends_on: [redis]
+services:
+  redis:
+    image: redis:7
+  node1:
+    <<: *node
+    environment: { AGENT_TOKEN: "${AGENT_TOKEN:?set AGENT_TOKEN}", REDIS_HOST: redis, NODE_URL: "http://node1:8080" }
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:9090:9090"]
+  node2:
+    <<: *node
+    environment: { AGENT_TOKEN: "${AGENT_TOKEN:?set AGENT_TOKEN}", REDIS_HOST: redis, NODE_URL: "http://node2:8080" }
+    ports: ["127.0.0.1:8081:8080", "127.0.0.1:9091:9090"]
