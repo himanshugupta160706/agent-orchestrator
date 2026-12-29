@@ -19,19 +19,31 @@ public class NodeHeartbeat {
     private final StringRedisTemplate redis;
     private final OrchestrationEngine engine;
     private final String self;
+    private final Duration ttl;
 
     public NodeHeartbeat(StringRedisTemplate redis, OrchestrationEngine engine,
-                         @Value("${orchestrator.node-url}") String self) {
+                         @Value("${orchestrator.node-url}") String self,
+                         @Value("${orchestrator.heartbeat.ttl:6s}") Duration ttl,
+                         @Value("${orchestrator.heartbeat.interval-ms:2000}") long intervalMs) {
+        validateTiming(intervalMs, ttl);
         this.redis = redis;
         this.engine = engine;
         this.self = self;
+        this.ttl = ttl;
     }
 
-    @Scheduled(fixedRate = 2000)
+    static void validateTiming(long intervalMs, Duration ttl) {
+        if (intervalMs < 1 || ttl == null || ttl.isNegative() || ttl.isZero()
+                || ttl.toMillis() <= intervalMs) {
+            throw new IllegalArgumentException("heartbeat TTL must be greater than a positive interval");
+        }
+    }
+
+    @Scheduled(fixedRateString = "${orchestrator.heartbeat.interval-ms:2000}")
     public void beat() {
         var s = engine.stats();
         redis.opsForValue().set(PREFIX + self,
-                new NodeState(s.active(), s.waiting(), s.completed(), s.failed()).serialize(), Duration.ofSeconds(6));
+                new NodeState(s.active(), s.waiting(), s.completed(), s.failed()).serialize(), ttl);
         redis.opsForSet().add(NODES, self);
     }
 

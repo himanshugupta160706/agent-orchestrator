@@ -19,3 +19,6 @@ orchestrator:
   third-party-url: ${THIRD_PARTY_URL:http://localhost:9999/}
   third-party-connect-timeout: ${THIRD_PARTY_CONNECT_TIMEOUT:2s}
   third-party-request-timeout: ${THIRD_PARTY_REQUEST_TIMEOUT:2s}
+  heartbeat:
+    interval-ms: ${HEARTBEAT_INTERVAL_MS:2000}
+    ttl: ${HEARTBEAT_TTL:6s}

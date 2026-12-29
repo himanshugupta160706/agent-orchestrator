@@ -23,6 +23,14 @@ class NodeStateTest {
         assertThrows(IllegalArgumentException.class, () -> new NodeState(1, -1, 0, 0));
     }
 
+    @Test void requiresHeartbeatTtlToExceedPublishingInterval() {
+        NodeHeartbeat.validateTiming(2_000, java.time.Duration.ofSeconds(6));
+        assertThrows(IllegalArgumentException.class,
+                () -> NodeHeartbeat.validateTiming(2_000, java.time.Duration.ofSeconds(2)));
+        assertThrows(IllegalArgumentException.class,
+                () -> NodeHeartbeat.validateTiming(0, java.time.Duration.ofSeconds(6)));
+    }
+
     @Test void rejectsLoadOverflow() {
         var state = new NodeState(Integer.MAX_VALUE, 1, 0, 0);
         assertThrows(ArithmeticException.class, state::load);
