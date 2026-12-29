@@ -7,11 +7,12 @@ import java.util.concurrent.atomic.*;
 
 /** One virtual thread per task; a semaphore caps how many run at once. */
 public final class OrchestrationEngine implements AutoCloseable {
-    public record Stats(int active, int peak, long completed, long failed) {}
+    public record Stats(int active, int waiting, int peak, long completed, long failed) {}
 
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final Semaphore permits;
     private final AtomicInteger active = new AtomicInteger();
+    private final AtomicInteger waiting = new AtomicInteger();
     private final AtomicInteger peak = new AtomicInteger();
     private final LongAdder completed = new LongAdder();
     private final LongAdder failed = new LongAdder();
@@ -19,8 +20,13 @@ public final class OrchestrationEngine implements AutoCloseable {
     public OrchestrationEngine(int maxInFlight) { this.permits = new Semaphore(maxInFlight); }
 
     public <T> Future<T> submit(Callable<T> task) {
+        waiting.incrementAndGet();
         return executor.submit(() -> {
-            permits.acquire();
+            try {
+                permits.acquire();
+            } finally {
+                waiting.decrementAndGet();
+            }
             try {
                 peak.accumulateAndGet(active.incrementAndGet(), Math::max);
                 T result = task.call();
@@ -47,7 +53,7 @@ public final class OrchestrationEngine implements AutoCloseable {
         return Duration.ofNanos(System.nanoTime() - start);
     }
 
-    public Stats stats() { return new Stats(active.get(), peak.get(), completed.sum(), failed.sum()); }
+    public Stats stats() { return new Stats(active.get(), waiting.get(), peak.get(), completed.sum(), failed.sum()); }
 
     @Override public void close() { executor.close(); }
 }
