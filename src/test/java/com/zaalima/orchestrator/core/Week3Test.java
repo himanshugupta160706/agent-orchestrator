@@ -58,6 +58,15 @@ class Week3Test {
         }
     }
 
+    @Test void balancesWithoutIntegerOverflowAndRejectsNegativeLoads() {
+        assertEquals("b", LoadBalancer.leastLoaded(
+                Map.of("a", Integer.MAX_VALUE, "b", Integer.MAX_VALUE - 1),
+                Map.of("b", 10)).orElseThrow());
+        assertThrows(IllegalArgumentException.class,
+                () -> LoadBalancer.leastLoaded(Map.of("a", -1), Map.of()));
+        assertTrue(LoadBalancer.leastLoaded(null, Map.of()).isEmpty());
+    }
+
     private static long usedHeap() {
         System.gc();
         return Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
