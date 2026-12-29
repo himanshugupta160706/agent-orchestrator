@@ -12,6 +12,7 @@ Needs JDK 21 and Maven.
       -d '{"name":"analytics","endpoint":"http://localhost:7001","capabilities":["stats"]}'
 
     curl -X POST "localhost:8080/api/simulate?tasks=10000&millis=1000" -H "X-Agent-Token: $AGENT_TOKEN"
+    curl localhost:8080/api/stats -H "X-Agent-Token: $AGENT_TOKEN"
 
 gRPC: port 9090, `src/main/proto/agent.proto`, metadata key `x-agent-token`.
 Traffic is plaintext for now; add TLS before using it outside your machine.
