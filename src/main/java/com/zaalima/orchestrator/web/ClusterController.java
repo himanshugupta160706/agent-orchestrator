@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +26,7 @@ public class ClusterController {
     private final ThirdPartyClient thirdParty;
     private final String token;
     private final String self;
-    private final Map<String, Integer> pending = new ConcurrentHashMap<>();
+    private final PendingLoadTracker pending = new PendingLoadTracker();
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     public ClusterController(OrchestrationEngine engine, TokenVerifier verifier, NodeHeartbeat heartbeat,
@@ -48,8 +47,8 @@ public class ClusterController {
             throws IOException, InterruptedException {
         authorize(given);
         check(millis);
-        String target = LoadBalancer.leastLoaded(heartbeat.loads(), pending).orElse(self);
-        pending.merge(target, 1, Integer::sum);
+        String target = LoadBalancer.leastLoaded(heartbeat.loads(), pending.snapshot()).orElse(self);
+        pending.increment(target);
         try {
             var request = HttpRequest.newBuilder(URI.create(target + "/api/tasks/execute?millis=" + millis))
                     .header(HEADER, token).POST(HttpRequest.BodyPublishers.noBody()).build();
@@ -57,7 +56,7 @@ public class ClusterController {
             if (response.statusCode() != 200) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
             return response.body();
         } finally {
-            pending.merge(target, -1, Integer::sum);
+            pending.decrement(target);
         }
     }
 
