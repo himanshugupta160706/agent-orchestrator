@@ -8,8 +8,8 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
+import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,14 +21,19 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 public class ClusterController {
     private static final String HEADER = "X-Agent-Token";
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private final OrchestrationEngine engine;
     private final TokenVerifier verifier;
     private final NodeHeartbeat heartbeat;
     private final ThirdPartyClient thirdParty;
     private final String token;
     private final String self;
-    private final Map<String, Integer> pending = new ConcurrentHashMap<>();
-    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+    private final PendingLoadTracker pending = new PendingLoadTracker();
+    private final HttpClient http = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(CONNECT_TIMEOUT)
+            .build();
 
     public ClusterController(OrchestrationEngine engine, TokenVerifier verifier, NodeHeartbeat heartbeat,
                              ThirdPartyClient thirdParty, @Value("${orchestrator.agent-token}") String token,
@@ -48,16 +53,29 @@ public class ClusterController {
             throws IOException, InterruptedException {
         authorize(given);
         check(millis);
-        String target = LoadBalancer.leastLoaded(heartbeat.loads(), pending).orElse(self);
-        pending.merge(target, 1, Integer::sum);
+        String target = LoadBalancer.leastLoaded(heartbeat.loads(), pending.snapshot()).orElse(self);
+        pending.increment(target);
         try {
-            var request = HttpRequest.newBuilder(URI.create(target + "/api/tasks/execute?millis=" + millis))
+            var request = HttpRequest.newBuilder(taskUri(target, millis))
+                    .timeout(REQUEST_TIMEOUT)
                     .header(HEADER, token).POST(HttpRequest.BodyPublishers.noBody()).build();
-            var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            HttpResponse<String> response;
+            try {
+                response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            } catch (HttpTimeoutException timeout) {
+                throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
+                        "selected node did not respond before the request deadline", timeout);
+            } catch (IOException connectionFailure) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "could not reach the selected node", connectionFailure);
+            }
+            if (response.statusCode() != 200) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "selected node returned HTTP " + response.statusCode());
+            }
             return response.body();
         } finally {
-            pending.merge(target, -1, Integer::sum);
+            pending.decrement(target);
         }
     }
 
@@ -89,6 +107,12 @@ public class ClusterController {
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "third-party call failed");
         }
+    }
+
+
+    static URI taskUri(String target, int millis) {
+        URI base = URI.create(target.endsWith("/") ? target : target + "/");
+        return base.resolve("api/tasks/execute?millis=" + millis);
     }
 
     private void check(int millis) {

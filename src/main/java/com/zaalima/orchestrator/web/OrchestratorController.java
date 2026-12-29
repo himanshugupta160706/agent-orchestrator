@@ -46,6 +46,14 @@ public class OrchestratorController {
         return registry.all();
     }
 
+    /** Returns current local task counters without starting a simulation. */
+    @GetMapping("/stats")
+    public OrchestrationEngine.Stats stats(
+            @RequestHeader(value = HEADER, required = false) String token) {
+        authorize(token);
+        return engine.stats();
+    }
+
     @PostMapping("/simulate")
     public Map<String, Object> simulate(@RequestHeader(value = HEADER, required = false) String token,
                                         @RequestParam(defaultValue = "10000") int tasks,
