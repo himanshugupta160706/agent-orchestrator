@@ -30,7 +30,9 @@ public class ThirdPartyClient {
         Callable<String> request = () -> {
             var response = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(2)).build(),
                     HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 500) throw new IOException("status " + response.statusCode());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IOException("third-party returned HTTP " + response.statusCode());
+            }
             return response.body();
         };
         return Bulkhead.decorateCallable(bulkhead, CircuitBreaker.decorateCallable(breaker, request)).call();
