@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
+import java.util.Objects;
 
 /** One virtual thread per task; a semaphore caps how many run at once. */
 public final class OrchestrationEngine implements AutoCloseable {
@@ -25,8 +26,9 @@ public final class OrchestrationEngine implements AutoCloseable {
     }
 
     public <T> Future<T> submit(Callable<T> task) {
-        waiting.incrementAndGet();
+        Objects.requireNonNull(task, "task");
         return executor.submit(() -> {
+            waiting.incrementAndGet();
             try {
                 permits.acquire();
             } finally {
