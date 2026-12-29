@@ -1,6 +1,8 @@
 package com.zaalima.orchestrator.core;
 
 import java.time.Instant;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -23,6 +25,18 @@ public final class AgentRegistry {
     public Agent register(String name, String endpoint, Collection<String> capabilities) {
         if (name == null || name.isBlank() || endpoint == null || endpoint.isBlank()) {
             throw new IllegalArgumentException("name and endpoint are required");
+        }
+        name = name.trim();
+        endpoint = endpoint.trim();
+        try {
+            URI uri = new URI(endpoint);
+            String scheme = uri.getScheme();
+            if (!uri.isAbsolute() || uri.getHost() == null
+                    || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                throw new IllegalArgumentException("endpoint must be an absolute HTTP or HTTPS URL");
+            }
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("endpoint is not a valid URL", e);
         }
         Set<String> caps = capabilities == null ? Set.of() : Set.copyOf(capabilities);
         // The id comes from the name, so every node agrees on it.

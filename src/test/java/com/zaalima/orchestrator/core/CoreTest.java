@@ -93,6 +93,16 @@ class CoreTest {
         assertEquals(1, registry.all().size());
     }
 
+    @Test void registryRejectsInvalidAgentEndpoints() {
+        var registry = new AgentRegistry();
+        assertThrows(IllegalArgumentException.class,
+                () -> registry.register("agent", "localhost:8080", List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> registry.register("agent", "file:///tmp/agent", List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> registry.register("agent", "http://", List.of()));
+    }
+
     @Test void rejectsWrongToken() {
         var verifier = new TokenVerifier("secret");
         assertTrue(verifier.matches("secret"));
