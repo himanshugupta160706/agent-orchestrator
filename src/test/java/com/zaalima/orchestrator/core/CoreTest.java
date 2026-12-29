@@ -93,6 +93,18 @@ class CoreTest {
         assertEquals(1, registry.all().size());
     }
 
+    @Test void registryCopiesAndNormalizesCapabilities() {
+        var registry = new AgentRegistry();
+        var capabilities = new java.util.ArrayList<>(List.of(" stats ", "metrics", "stats"));
+        var agent = registry.register("agent", "http://localhost:7001", capabilities);
+        capabilities.clear();
+        assertEquals(List.of("metrics", "stats"), List.copyOf(agent.capabilities()));
+        assertThrows(UnsupportedOperationException.class,
+                () -> agent.capabilities().add("admin"));
+        assertThrows(IllegalArgumentException.class,
+                () -> registry.register("other", "http://localhost:7002", List.of(" ")));
+    }
+
     @Test void registryRejectsInvalidAgentEndpoints() {
         var registry = new AgentRegistry();
         assertThrows(IllegalArgumentException.class,

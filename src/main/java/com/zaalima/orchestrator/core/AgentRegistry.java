@@ -38,7 +38,19 @@ public final class AgentRegistry {
         } catch (URISyntaxException e) {
             throw new IllegalArgumentException("endpoint is not a valid URL", e);
         }
-        Set<String> caps = capabilities == null ? Set.of() : Set.copyOf(capabilities);
+        Set<String> caps;
+        if (capabilities == null || capabilities.isEmpty()) {
+            caps = Set.of();
+        } else {
+            var normalized = new TreeSet<String>();
+            for (String capability : capabilities) {
+                if (capability == null || capability.isBlank()) {
+                    throw new IllegalArgumentException("capabilities must not contain blank values");
+                }
+                normalized.add(capability.trim());
+            }
+            caps = Collections.unmodifiableSet(normalized);
+        }
         // The id comes from the name, so every node agrees on it.
         String id = UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         Agent agent = new Agent(id, name, endpoint, caps, Instant.now());
