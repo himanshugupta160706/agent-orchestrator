@@ -31,7 +31,7 @@ public class NodeHeartbeat {
     public void beat() {
         var s = engine.stats();
         redis.opsForValue().set(PREFIX + self,
-                s.active() + " " + s.waiting() + " " + s.completed() + " " + s.failed(), Duration.ofSeconds(6));
+                new NodeState(s.active(), s.waiting(), s.completed(), s.failed()).serialize(), Duration.ofSeconds(6));
         redis.opsForSet().add(NODES, self);
     }
 
@@ -49,8 +49,11 @@ public class NodeHeartbeat {
     public Map<String, Integer> loads() {
         var loads = new HashMap<String, Integer>();
         nodes().forEach((node, state) -> {
-            String[] part = state.split(" ");
-            loads.put(node, Integer.parseInt(part[0]) + Integer.parseInt(part[1]));
+            try {
+                loads.put(node, NodeState.parse(state).load());
+            } catch (IllegalArgumentException invalidState) {
+                redis.opsForSet().remove(NODES, node);
+            }
         });
         return loads;
     }
