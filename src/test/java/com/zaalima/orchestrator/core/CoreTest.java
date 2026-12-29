@@ -93,6 +93,17 @@ class CoreTest {
         assertEquals(1, registry.all().size());
     }
 
+    @Test void registryReplicatesNewestAgentAndBreaksTimestampTiesDeterministically() {
+        var registry = new AgentRegistry();
+        var timestamp = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        String id = java.util.UUID.nameUUIDFromBytes("agent".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        registry.apply(new AgentRegistry.Agent(id, "agent", "http://a.example", Set.of("stats"), timestamp));
+        registry.apply(new AgentRegistry.Agent(id, "agent", "http://z.example", Set.of("stats"), timestamp));
+        registry.apply(new AgentRegistry.Agent(id, "agent", "http://old.example", Set.of(), timestamp.minusSeconds(1)));
+        assertEquals("http://z.example", registry.all().getFirst().endpoint());
+        assertThrows(IllegalArgumentException.class, () -> registry.apply(null));
+    }
+
     @Test void registryReturnsAgentsInStableNameOrder() {
         var registry = new AgentRegistry();
         registry.register("zeta", "http://localhost:7001", List.of());

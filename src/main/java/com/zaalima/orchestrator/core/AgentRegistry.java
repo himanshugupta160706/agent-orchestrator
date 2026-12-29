@@ -15,10 +15,23 @@ public final class AgentRegistry {
 
     public void onRegister(Consumer<Agent> listener) { this.listener = listener; }
 
-    /** Applies an agent learned from another node; the newest registration wins. */
+    /** Applies an agent learned from another node; timestamps and then content break ties. */
     public void apply(Agent remote) {
-        byName.merge(remote.name(), remote,
-                (mine, theirs) -> theirs.registeredAt().isAfter(mine.registeredAt()) ? theirs : mine);
+        if (remote == null || remote.id() == null || remote.id().isBlank()
+                || remote.name() == null || remote.name().isBlank()
+                || remote.endpoint() == null || remote.endpoint().isBlank()
+                || remote.registeredAt() == null || remote.capabilities() == null) {
+            throw new IllegalArgumentException("remote agent is incomplete");
+        }
+        byName.merge(remote.name(), remote, (mine, theirs) -> {
+            int byTime = theirs.registeredAt().compareTo(mine.registeredAt());
+            if (byTime != 0) return byTime > 0 ? theirs : mine;
+            int byEndpoint = theirs.endpoint().compareTo(mine.endpoint());
+            if (byEndpoint != 0) return byEndpoint > 0 ? theirs : mine;
+            String mineCapabilities = new TreeSet<>(mine.capabilities()).toString();
+            String theirCapabilities = new TreeSet<>(theirs.capabilities()).toString();
+            return theirCapabilities.compareTo(mineCapabilities) > 0 ? theirs : mine;
+        });
     }
 
     /** Registering the same name again updates the agent and keeps its id. */
