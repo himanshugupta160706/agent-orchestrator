@@ -15,3 +15,5 @@ orchestrator:
   grpc-port: ${GRPC_PORT:9090}
   max-in-flight: 20000
   agent-token: ${AGENT_TOKEN}
+  node-url: ${NODE_URL:http://localhost:${PORT:8080}}
+  third-party-url: ${THIRD_PARTY_URL:http://localhost:9999/}
